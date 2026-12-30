@@ -45,6 +45,12 @@ Files are read in browser memory. The app makes no network requests. Keep export
 
 Run **node test.js** from the extracted folder using Node.js 20 or later. No dependencies are required. Matching and CSV handling live in **recon.js**, with the browser interface in **index.html**.
 
+## Help test OpenRecon
+
+Try the [five-minute reconciliation check](CONTRIBUTING.md#try-a-five-minute-check) with fictional data. It shows how a split payment can change the number of matches without changing the net balance.
+
+[Report a problem](https://github.com/Syed-Jawwad-host/OpenRecon/issues/new) or read the [contribution guide](CONTRIBUTING.md). Only share invented examples in public issues.
+
 ## License
 
-No license has been granted for this project.
+[MIT License](LICENSE) - Copyright (c) 2026 Syed Jawwad.
