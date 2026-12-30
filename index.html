@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>OpenRecon | Compare two records</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#173145;font:16px/1.5 system-ui}
+main{max-width:1080px;margin:auto;padding:4vw 20px}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{font-size:21px;font-weight:750;border-bottom:1px solid #cad7df;padding-bottom:18px}
+small{font-size:14px;color:#396372;font-weight:500}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-1px;margin:32px 0 0}
+p{margin:6px 0 22px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
+section label,article{background:white;border:1px solid #d3dfe4;padding:20px;border-radius:12px;min-width:0;font-weight:600}
+input[type=file]{display:block;margin-top:14px;width:100%}button,::file-selector-button{font:inherit;font-weight:600;background:#006a60;color:white;padding:10px 18px;border:none;border-radius:7px;cursor:pointer}
+::file-selector-button{background:#e8f4f3;color:#08594f;margin-right:12px}
+.actions{margin:20px 0}article{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #e2e9ed;padding:12px 8px}th{color:#526678}td:nth-child(-n+2),th:nth-child(-n+2){text-align:left}
+td:nth-child(2),[role=alert]{color:#a34412;font-weight:600}tr.ok td:nth-child(2){color:#007063}
+</style>
+<main>
+<header>OpenRecon <small>Local processing &middot; No uploads</small></header>
+<h1>Compare two CSV files</h1>
+<p>Include <b>Reference</b> and <b>Amount</b> columns. Use the same currency and sign convention in both files.</p>
+<section>
+<label>A &nbsp; Internal ledger<input id="a" type="file" accept=".csv"></label>
+<label>B &nbsp; Statement or second ledger<input id="b" type="file" accept=".csv"></label>
+</section>
+<div class="actions"><button id="run">Reconcile files</button><small>Try ledger.csv and statement.csv from the project folder.</small></div>
+<div role="alert" id="error"></div>
+<div id="result" hidden>
+<h2 id="summary"></h2>
+<div class="actions"><label><input type="checkbox" id="review"> Show exceptions only</label><button id="save">Export all results</button></div>
+<article><table><thead id="head"></thead><tbody id="rows"></tbody></table></article>
+<p><small>Repeated references show group totals. Review the individual entries before clearing them.</small></p>
+</div>
+</main>
+<script src="recon.js"></script>
+<script>
+const el = id => document.getElementById(id);
+let results = [];
+function renderRow(parent, values, tag) {
+  const row = document.createElement('tr');
+  if (values[1] === 'Matched') row.className = 'ok';
+  for (const value of values) {
+    const cell = document.createElement(tag);
+    cell.textContent = value;
+    row.append(cell);
+  }
+  parent.append(row);
+}
+renderRow(el('head'), columns, 'th');
+function draw() {
+  el('rows').replaceChildren();
+  for (const r of results)
+    if (!el('review').checked || r[1] !== 'Matched') renderRow(el('rows'),r,'td');
+}
+el('review').onchange = draw;
+function reset() {
+  el('result').hidden = true;
+  el('error').textContent = '';
+  results = [];
+  el('rows').replaceChildren();
+}
+el('a').onchange = el('b').onchange = reset;
+async function read(id) {
+  const file = el(id).files[0];
+  if (!file) throw Error('Select both files.');
+  try { return parse(await file.text()); }
+  catch (err) { throw Error('File ' + id.toUpperCase() + ': ' + err.message); }
+}
+el('run').onclick = async () => {
+  reset();
+  const controls = ['a','b','run'].map(el);
+  controls.forEach(c => c.disabled = true);
+  try {
+    const a = await read('a'), b = await read('b');
+    results = reconcile(a,b);
+    const matches = results.filter(r => r[1] === 'Matched').length;
+    const sum = list => list.reduce((s,r) => s+r[1],0n);
+    el('summary').textContent = matches + ' matched | ' + (results.length-matches) +
+      ' to review | Net A minus B: ' + money(sum(a)-sum(b));
+    el('review').checked = false;
+    draw();
+    el('result').hidden = false;
+  } catch (err) { el('error').textContent = err.message; }
+  finally { controls.forEach(c => c.disabled = false); }
+};
+el('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv(results)],{type:'text/csv;charset=utf-8'}));
+  link.download = 'OpenRecon-results.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),10000);
+};
+</script>
+</html>
